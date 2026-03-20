@@ -1,4 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
+import html2canvas from 'html2canvas'
+import jsPDF from 'jspdf'
 import './App.css'
 
 const COLORS = [
@@ -38,6 +40,8 @@ export default function App() {
   const [newItemName, setNewItemName] = useState('')
   const [editingProjectId, setEditingProjectId] = useState(null)
   const [editingProjectName, setEditingProjectName] = useState('')
+  const [editingItemId, setEditingItemId] = useState(null)
+  const [editingItemName, setEditingItemName] = useState('')
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [dragging, setDragging] = useState(null)
@@ -113,6 +117,76 @@ export default function App() {
   // ── Derived ─────────────────────────────────────────────
   const activeProject = projects.find(p => p.id === activeProjectId) ?? null
   const items = activeProject?.items ?? []
+
+  // ── PDF Export ───────────────────────────────────────
+  const exportPDF = async () => {
+    if (!matrixRef.current || !activeProject) return
+
+    const placedItems = items.filter(i => i.x !== null)
+
+    // Capture matrix at 2x
+    const canvas = await html2canvas(matrixRef.current, { scale: 2, useCORS: true })
+    const matrixW = canvas.width / 2
+    const matrixH = canvas.height / 2
+
+    const margin = 24
+    const headingHeight = 32
+    const legendPadding = 16
+    const dotSize = 10
+    const dotTextGap = 8
+    const rowHeight = 20
+    const legendTitleHeight = 28
+
+    // Measure longest label to set legend column width
+    const probe = new jsPDF({ unit: 'px' })
+    probe.setFontSize(11)
+    const maxLabelWidth = placedItems.reduce((max, item) => {
+      const w = probe.getTextWidth(item.name)
+      return w > max ? w : max
+    }, probe.getTextWidth('Legend'))
+    const legendW = placedItems.length > 0
+      ? legendPadding * 2 + dotSize + dotTextGap + maxLabelWidth + 8
+      : 0
+
+    // Page dimensions: margins + optional legend + matrix
+    const pageW = margin + legendW + matrixW + margin
+    const pageH = margin + headingHeight + matrixH + margin
+    const pdf2 = new jsPDF({ orientation: 'landscape', unit: 'px', format: [pageW, pageH] })
+
+    // Project title heading
+    pdf2.setFontSize(18)
+    pdf2.setFont(undefined, 'bold')
+    pdf2.setTextColor(30, 30, 30)
+    pdf2.text(activeProject.name, margin, margin + 20)
+
+    const contentTop = margin + headingHeight
+    const matrixLeft = margin + legendW
+
+    // Draw legend
+    if (placedItems.length > 0) {
+      pdf2.setFontSize(12)
+      pdf2.setFont(undefined, 'bold')
+      pdf2.setTextColor(80, 80, 80)
+      pdf2.text('Legend', margin + legendPadding, contentTop + 12)
+
+      pdf2.setFontSize(11)
+      pdf2.setFont(undefined, 'normal')
+      placedItems.forEach((item, i) => {
+        const y = contentTop + legendTitleHeight + i * rowHeight
+        const [r, g, b] = item.color.match(/\w\w/g).map(h => parseInt(h, 16))
+        pdf2.setFillColor(r, g, b)
+        pdf2.circle(margin + legendPadding + dotSize / 2, y + dotSize / 2 - 1, dotSize / 2, 'F')
+        pdf2.setTextColor(40, 40, 40)
+        pdf2.text(item.name, margin + legendPadding + dotSize + dotTextGap, y + dotSize / 2 + 3)
+      })
+    }
+
+    // Draw matrix image
+    const imgData = canvas.toDataURL('image/png')
+    pdf2.addImage(imgData, 'PNG', matrixLeft, contentTop, matrixW, matrixH)
+
+    pdf2.save(`${activeProject.name.replace(/\s+/g, '-').toLowerCase()}-matrix.pdf`)
+  }
 
   // ── Import / Export ──────────────────────────────────
   const exportProjects = () => {
@@ -226,6 +300,19 @@ export default function App() {
     setNewItemName('')
   }
 
+  const startEditItem = (item) => {
+    setEditingItemId(item.id)
+    setEditingItemName(item.name)
+  }
+
+  const commitEditItem = () => {
+    const name = editingItemName.trim()
+    if (name) {
+      updateItems(prev => prev.map(i => i.id === editingItemId ? { ...i, name } : i))
+    }
+    setEditingItemId(null)
+  }
+
   const removeItem = (id) => {
     updateItems(prev => prev.filter(i => i.id !== id))
     if (dragging === id) setDragging(null)
@@ -251,8 +338,13 @@ export default function App() {
       <aside className="sidebar">
         <div className="sidebar-scroll">
         <div className="sidebar-header">
-          <h1>Cost-Value Matrix</h1>
-          <p className="subtitle">Prioritize ideas by cost vs value</p>
+          <div className="sidebar-title">
+            <img src="/favicon.svg" alt="" className="sidebar-logo" />
+            <div>
+              <h1>Cost-Value Matrix</h1>
+              <p className="subtitle">Prioritize ideas by cost vs value</p>
+            </div>
+          </div>
         </div>
 
         {/* Projects dropdown */}
@@ -334,7 +426,26 @@ export default function App() {
         {/* Items section */}
         {activeProject && (
           <div className="section">
-            <div className="section-label">Items — {activeProject.name}</div>
+            <div className="section-label project-name-label">
+              {editingProjectId === activeProject.id ? (
+                <input
+                  className="project-edit-input inline"
+                  value={editingProjectName}
+                  onChange={e => setEditingProjectName(e.target.value)}
+                  onBlur={commitEditProject}
+                  onKeyDown={e => { if (e.key === 'Enter') commitEditProject(); if (e.key === 'Escape') setEditingProjectId(null) }}
+                  autoFocus
+                />
+              ) : (
+                <span
+                  onDoubleClick={() => startEditProject(activeProject)}
+                  title="Double-click to rename"
+                  style={{ cursor: 'pointer' }}
+                >
+                  {activeProject.name}
+                </span>
+              )}
+            </div>
             <form onSubmit={addItem} className="add-form">
               <input
                 value={newItemName}
@@ -357,7 +468,24 @@ export default function App() {
                       onMouseDown={e => startDrag(e, item.id)}
                       title="Drag to matrix"
                     />
-                    <span className="item-name" title={item.name}>{item.name}</span>
+                    {editingItemId === item.id ? (
+                      <input
+                        className="add-input item-edit-input"
+                        value={editingItemName}
+                        onChange={e => setEditingItemName(e.target.value)}
+                        onBlur={commitEditItem}
+                        onKeyDown={e => { if (e.key === 'Enter') commitEditItem(); if (e.key === 'Escape') setEditingItemId(null) }}
+                        autoFocus
+                      />
+                    ) : (
+                      <span
+                        className="item-name"
+                        title="Double-click to rename"
+                        onDoubleClick={() => startEditItem(item)}
+                      >
+                        {item.name}
+                      </span>
+                    )}
                     {item.x !== null && <span className="placed-check">✓</span>}
                     <button className="remove-btn" onClick={() => removeItem(item.id)} title="Remove">×</button>
                   </div>
@@ -393,6 +521,9 @@ export default function App() {
               <input ref={fileInputRef} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={importProjects} />
               <div className="settings-divider" />
               <div className="settings-section-label">Single project</div>
+              <button className="settings-item" onClick={exportPDF} disabled={!activeProject}>
+                Save matrix as PDF
+              </button>
               <button className="settings-item" onClick={() => singleFileInputRef.current?.click()}>
                 Import project from file
               </button>
