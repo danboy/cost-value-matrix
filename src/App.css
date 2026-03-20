@@ -1,0 +1,431 @@
+/* ── Reset & Base ──────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+  background: #eef0f4;
+  height: 100vh;
+  overflow: hidden;
+}
+
+#root {
+  height: 100vh;
+  width: 100vw;
+}
+
+/* ── App Shell ─────────────────────────────────── */
+.app {
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.app.is-dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+
+/* ── Ghost Circle (follows cursor while dragging) ── */
+.ghost-circle {
+  position: fixed;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  opacity: 0.85;
+  pointer-events: none;
+  z-index: 9999;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+  border: 3px solid rgba(255, 255, 255, 0.7);
+}
+
+/* ── Sidebar ───────────────────────────────────── */
+.sidebar {
+  width: 260px;
+  min-width: 260px;
+  background: #fff;
+  border-right: 1px solid #dde1ea;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 2px 0 8px rgba(0, 0, 0, 0.06);
+}
+
+.sidebar-header {
+  padding: 20px 20px 14px;
+  border-bottom: 1px solid #eee;
+}
+
+.sidebar-header h1 {
+  font-size: 17px;
+  font-weight: 700;
+  color: #1a1a2e;
+  letter-spacing: -0.3px;
+}
+
+.subtitle {
+  font-size: 12px;
+  color: #888;
+  margin-top: 3px;
+}
+
+/* ── Add Form ──────────────────────────────────── */
+.add-form {
+  display: flex;
+  gap: 8px;
+  padding: 14px 16px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.add-input {
+  flex: 1;
+  padding: 8px 10px;
+  border: 1.5px solid #dde1ea;
+  border-radius: 7px;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.15s;
+  background: #f8f9fc;
+}
+
+.add-input:focus {
+  border-color: #4a90e2;
+  background: #fff;
+}
+
+.add-btn {
+  padding: 8px 14px;
+  background: #4a90e2;
+  color: #fff;
+  border: none;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, opacity 0.15s;
+  white-space: nowrap;
+}
+
+.add-btn:hover:not(:disabled) { background: #357abd; }
+.add-btn:disabled { opacity: 0.4; cursor: default; }
+
+/* ── Item List ─────────────────────────────────── */
+.item-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 0;
+}
+
+.empty-hint {
+  padding: 28px 20px;
+  text-align: center;
+  color: #aaa;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.item-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 16px;
+  transition: background 0.1s;
+}
+
+.item-row:hover { background: #f8f9fc; }
+
+.item-dot {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  border-radius: 50%;
+  cursor: grab;
+  border: 2.5px solid rgba(255, 255, 255, 0.8);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+  transition: transform 0.1s, box-shadow 0.1s;
+}
+
+.item-dot:hover {
+  transform: scale(1.15);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+}
+
+.item-dot:active { cursor: grabbing; }
+
+.item-dot.placed {
+  border-color: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2), 0 0 0 2px rgba(74, 144, 226, 0.4);
+}
+
+.item-name {
+  flex: 1;
+  font-size: 13px;
+  color: #333;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.placed-check {
+  font-size: 11px;
+  color: #27ae60;
+  font-weight: 700;
+}
+
+.remove-btn {
+  background: none;
+  border: none;
+  color: #ccc;
+  font-size: 18px;
+  cursor: pointer;
+  line-height: 1;
+  padding: 0 2px;
+  transition: color 0.1s;
+  flex-shrink: 0;
+}
+
+.remove-btn:hover { color: #e74c3c; }
+
+/* ── Legend ────────────────────────────────────── */
+.legend {
+  border-top: 1px solid #eee;
+  padding: 12px 16px;
+  overflow-y: auto;
+  max-height: 160px;
+}
+
+.legend h3 {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: #999;
+  margin-bottom: 8px;
+}
+
+.legend-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+}
+
+.legend-dot {
+  width: 12px;
+  height: 12px;
+  min-width: 12px;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.legend-row span {
+  font-size: 12px;
+  color: #555;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Matrix Area ───────────────────────────────── */
+.matrix-area {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  overflow: hidden;
+}
+
+.matrix-layout {
+  display: grid;
+  grid-template-columns: 28px 36px 1fr;
+  grid-template-rows: 1fr;
+  align-items: stretch;
+  gap: 0;
+  height: 100%;
+  width: 100%;
+  max-width: min(calc(100vh - 80px), calc(100vw - 340px));
+  max-height: min(calc(100vh - 80px), calc(100vw - 340px));
+  aspect-ratio: 1.15;
+}
+
+/* Y-axis label (rotated "Value") */
+.y-axis-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 56px; /* offset for x-axis ticks + label */
+}
+
+.y-axis-label span {
+  font-size: 13px;
+  font-weight: 600;
+  color: #666;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  letter-spacing: 0.5px;
+}
+
+/* Y-axis tick labels (High / Low) */
+.y-axis-ticks {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding-right: 4px;
+  padding-bottom: 56px;
+}
+
+.y-axis-ticks span {
+  font-size: 11px;
+  color: #999;
+  font-weight: 500;
+}
+
+/* Matrix column (matrix + x-axis) */
+.matrix-col {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* ── Matrix Grid ───────────────────────────────── */
+.matrix {
+  flex: 1;
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  border: 1.5px solid #c8ccda;
+  border-radius: 6px;
+  overflow: hidden;
+  transition: box-shadow 0.2s;
+  background: #fff;
+}
+
+.matrix.drop-target {
+  box-shadow: 0 0 0 3px rgba(74, 144, 226, 0.4);
+}
+
+/* ── Quadrants ─────────────────────────────────── */
+.quadrant {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 12px 14px;
+}
+
+.q-tl { background: #e9f7ef; }  /* Quick Wins  – green */
+.q-tr { background: #eaf4fb; }  /* Big Bets    – blue  */
+.q-bl { background: #fdfce8; }  /* Fill-ins    – yellow */
+.q-br { background: #fdecea; }  /* Time Wasters– red   */
+
+.q-content {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  pointer-events: none;
+}
+
+.q-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: rgba(0, 0, 0, 0.55);
+  line-height: 1.2;
+}
+
+.q-sub {
+  font-size: 10.5px;
+  color: rgba(0, 0, 0, 0.35);
+}
+
+/* ── Axis Dividers ─────────────────────────────── */
+.divider-h,
+.divider-v {
+  position: absolute;
+  background: #c8ccda;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.divider-h {
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 1.5px;
+  transform: translateY(-50%);
+}
+
+.divider-v {
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1.5px;
+  transform: translateX(-50%);
+}
+
+/* ── X-axis ticks + label ──────────────────────── */
+.x-axis-ticks {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 0;
+}
+
+.x-axis-ticks span {
+  font-size: 11px;
+  color: #999;
+  font-weight: 500;
+}
+
+.x-axis-label {
+  display: flex;
+  justify-content: center;
+  padding-top: 2px;
+}
+
+.x-axis-label span {
+  font-size: 13px;
+  font-weight: 600;
+  color: #666;
+  letter-spacing: 0.5px;
+}
+
+/* ── Matrix Circles ────────────────────────────── */
+.matrix-circle {
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  cursor: grab;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2.5px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+  transition: box-shadow 0.15s, transform 0.1s;
+  z-index: 10;
+}
+
+.matrix-circle:hover {
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  transform: translate(-50%, -50%) scale(1.1);
+  z-index: 11;
+}
+
+.matrix-circle:active { cursor: grabbing; }
+
+.matrix-circle.is-dragging {
+  opacity: 0.25;
+  transform: translate(-50%, -50%) scale(0.9);
+}
+
+.circle-initials {
+  font-size: 11px;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.95);
+  pointer-events: none;
+  letter-spacing: -0.5px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
