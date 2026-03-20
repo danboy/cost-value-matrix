@@ -1,16 +1,33 @@
-# React + Vite
+# Cost-Value Matrix
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A simple tool for prioritizing ideas and features by plotting them on a 2×2 cost vs. value matrix. Items are dragged onto the matrix and land in one of four quadrants: **Quick Wins**, **Big Bets**, **Fill-ins**, or **Time Wasters**.
 
-Currently, two official plugins are available:
+All data is saved automatically to `localStorage` — no backend required.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Features
 
-## React Compiler
+- Create and manage multiple named projects
+- Add items to a project and drag them onto the matrix
+- Export/import all projects or individual projects as JSON files
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Setup
 
-## Expanding the ESLint configuration
+```bash
+npm install
+```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Running
+
+```bash
+npm run dev
+```
+
+Then open [http://localhost:5173](http://localhost:5173) in your browser.
+
+## Other commands
+
+```bash
+npm run build    # Production build (output in dist/)
+npm run preview  # Preview the production build locally
+npm run lint     # Run ESLint
+```
