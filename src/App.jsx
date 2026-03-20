@@ -39,8 +39,12 @@ export default function App() {
   const [editingProjectId, setEditingProjectId] = useState(null)
   const [editingProjectName, setEditingProjectName] = useState('')
   const [dropdownOpen, setDropdownOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [dragging, setDragging] = useState(null)
   const dropdownRef = useRef(null)
+  const settingsRef = useRef(null)
+  const fileInputRef = useRef(null)
+  const singleFileInputRef = useRef(null)
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -53,6 +57,18 @@ export default function App() {
     document.addEventListener('mousedown', handle)
     return () => document.removeEventListener('mousedown', handle)
   }, [dropdownOpen])
+
+  // Close settings on outside click
+  useEffect(() => {
+    if (!settingsOpen) return
+    const handle = (e) => {
+      if (settingsRef.current && !settingsRef.current.contains(e.target)) {
+        setSettingsOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handle)
+    return () => document.removeEventListener('mousedown', handle)
+  }, [settingsOpen])
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 })
   const matrixRef = useRef(null)
 
@@ -97,6 +113,66 @@ export default function App() {
   // ── Derived ─────────────────────────────────────────────
   const activeProject = projects.find(p => p.id === activeProjectId) ?? null
   const items = activeProject?.items ?? []
+
+  // ── Import / Export ──────────────────────────────────
+  const exportProjects = () => {
+    const data = JSON.stringify({ version: 1, projects }, null, 2)
+    const blob = new Blob([data], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'cost-value-matrix.json'
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  const importProjects = (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = (ev) => {
+      try {
+        const parsed = JSON.parse(ev.target.result)
+        const imported = Array.isArray(parsed) ? parsed : parsed.projects
+        if (!Array.isArray(imported)) return
+        setProjects(imported)
+        setActiveProjectId(imported[0]?.id ?? null)
+      } catch {}
+      e.target.value = ''
+    }
+    reader.readAsText(file)
+  }
+
+  const exportProject = (e, project) => {
+    e.stopPropagation()
+    const data = JSON.stringify({ version: 1, project }, null, 2)
+    const blob = new Blob([data], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${project.name.replace(/\s+/g, '-').toLowerCase()}.json`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  const importSingleProject = (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = (ev) => {
+      try {
+        const parsed = JSON.parse(ev.target.result)
+        const imported = parsed.project ?? parsed
+        if (!imported || typeof imported !== 'object' || !imported.name) return
+        const project = { ...imported, id: uid() }
+        setProjects(prev => [...prev, project])
+        setActiveProjectId(project.id)
+        setDropdownOpen(false)
+      } catch {}
+      e.target.value = ''
+    }
+    reader.readAsText(file)
+  }
 
   // ── Project helpers ──────────────────────────────────────
   const updateItems = (updater) => {
@@ -173,6 +249,7 @@ export default function App() {
       )}
 
       <aside className="sidebar">
+        <div className="sidebar-scroll">
         <div className="sidebar-header">
           <h1>Cost-Value Matrix</h1>
           <p className="subtitle">Prioritize ideas by cost vs value</p>
@@ -223,6 +300,11 @@ export default function App() {
                       </span>
                     )}
                     <span className="project-item-count">{project.items.length}</span>
+                    <button
+                      className="remove-btn export-btn"
+                      onClick={e => exportProject(e, project)}
+                      title="Export project"
+                    >↓</button>
                     <button
                       className="remove-btn"
                       onClick={e => { e.stopPropagation(); deleteProject(project.id) }}
@@ -296,6 +378,34 @@ export default function App() {
             )}
           </div>
         )}
+        </div>{/* end sidebar-scroll */}
+
+        <div className="sidebar-footer" ref={settingsRef}>
+          {settingsOpen && (
+            <div className="settings-panel">
+              <div className="settings-section-label">All projects</div>
+              <button className="settings-item" onClick={exportProjects} disabled={projects.length === 0}>
+                Export all projects
+              </button>
+              <button className="settings-item" onClick={() => fileInputRef.current?.click()}>
+                Import all projects
+              </button>
+              <input ref={fileInputRef} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={importProjects} />
+              <div className="settings-divider" />
+              <div className="settings-section-label">Single project</div>
+              <button className="settings-item" onClick={() => singleFileInputRef.current?.click()}>
+                Import project from file
+              </button>
+              <input ref={singleFileInputRef} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={importSingleProject} />
+            </div>
+          )}
+          <button
+            className={`settings-btn${settingsOpen ? ' active' : ''}`}
+            onClick={() => setSettingsOpen(o => !o)}
+          >
+            ⚙ Settings
+          </button>
+        </div>
       </aside>
 
       <main className="matrix-area">

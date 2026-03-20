@@ -47,8 +47,12 @@ body {
   border-right: 1px solid #dde1ea;
   display: flex;
   flex-direction: column;
-  overflow-y: auto;
   box-shadow: 2px 0 8px rgba(0, 0, 0, 0.06);
+}
+
+.sidebar-scroll {
+  flex: 1;
+  overflow-y: auto;
 }
 
 .sidebar-header {
@@ -67,6 +71,78 @@ body {
   font-size: 12px;
   color: #888;
   margin-top: 3px;
+}
+
+/* ── Sidebar Footer / Settings ─────────────────── */
+.sidebar-footer {
+  position: relative;
+  border-top: 1px solid #eee;
+  padding: 8px 12px;
+}
+
+.settings-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 10px;
+  background: none;
+  border: none;
+  border-radius: 7px;
+  font-size: 13px;
+  color: #777;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.settings-btn:hover,
+.settings-btn.active {
+  background: #f0f2f7;
+  color: #333;
+}
+
+.settings-panel {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 12px;
+  right: 12px;
+  background: #fff;
+  border: 1.5px solid #dde1ea;
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+  overflow: hidden;
+  padding: 6px 0;
+}
+
+.settings-section-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+  color: #aaa;
+  padding: 6px 14px 2px;
+}
+
+.settings-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 7px 14px;
+  background: none;
+  border: none;
+  font-size: 13px;
+  color: #333;
+  cursor: pointer;
+  transition: background 0.1s;
+}
+
+.settings-item:hover:not(:disabled) { background: #f8f9fc; }
+.settings-item:disabled { opacity: 0.4; cursor: default; }
+
+.settings-divider {
+  height: 1px;
+  background: #f0f0f0;
+  margin: 4px 0;
 }
 
 /* ── Add Form ──────────────────────────────────── */
@@ -239,6 +315,14 @@ body {
   background: #dbeafe;
   color: #4a90e2;
 }
+
+.export-btn {
+  font-size: 14px;
+  color: #bbb;
+}
+
+.export-btn:hover { color: #4a90e2; }
+
 
 .dropdown-divider {
   height: 1px;
