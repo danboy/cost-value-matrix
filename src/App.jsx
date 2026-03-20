@@ -222,7 +222,7 @@ export default function App() {
     const name = newItemName.trim()
     if (!name || !activeProjectId) return
     const color = COLORS[items.length % COLORS.length]
-    updateItems(prev => [...prev, { id: uid(), name, color, x: null, y: null }])
+    updateItems(prev => [...prev, { id: uid(), name, color, x: 15, y: 85 }])
     setNewItemName('')
   }
 
