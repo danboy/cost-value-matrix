@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useCallback } from 'react'
 import './App.css'
 
 const COLORS = [
@@ -7,15 +7,61 @@ const COLORS = [
   '#D35400', '#2980B9',
 ]
 
-let idCounter = 1
+const STORAGE_KEY = 'cost-value-matrix-v1'
+
+function uid() {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (raw) return JSON.parse(raw)
+  } catch {}
+  return null
+}
+
+function saveState(state) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+  } catch {}
+}
+
+const DEFAULT_STATE = { projects: [], activeProjectId: null }
 
 export default function App() {
-  const [items, setItems] = useState([])
-  const [newName, setNewName] = useState('')
+  const saved = loadState() ?? DEFAULT_STATE
+
+  const [projects, setProjects] = useState(saved.projects)
+  const [activeProjectId, setActiveProjectId] = useState(saved.activeProjectId)
+  const [newProjectName, setNewProjectName] = useState('')
+  const [newItemName, setNewItemName] = useState('')
+  const [editingProjectId, setEditingProjectId] = useState(null)
+  const [editingProjectName, setEditingProjectName] = useState('')
+  const [dropdownOpen, setDropdownOpen] = useState(false)
   const [dragging, setDragging] = useState(null)
+  const dropdownRef = useRef(null)
+
+  // Close dropdown on outside click
+  useEffect(() => {
+    if (!dropdownOpen) return
+    const handle = (e) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setDropdownOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handle)
+    return () => document.removeEventListener('mousedown', handle)
+  }, [dropdownOpen])
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 })
   const matrixRef = useRef(null)
 
+  // Persist to localStorage on every change
+  useEffect(() => {
+    saveState({ projects, activeProjectId })
+  }, [projects, activeProjectId])
+
+  // Drag tracking
   useEffect(() => {
     if (!dragging) return
 
@@ -30,7 +76,7 @@ export default function App() {
         ) {
           const x = ((e.clientX - rect.left) / rect.width) * 100
           const y = ((e.clientY - rect.top) / rect.height) * 100
-          setItems(prev => prev.map(i =>
+          updateItems(items => items.map(i =>
             i.id === dragging
               ? { ...i, x: Math.max(3, Math.min(97, x)), y: Math.max(3, Math.min(97, y)) }
               : i
@@ -46,19 +92,66 @@ export default function App() {
       window.removeEventListener('mousemove', handleMove)
       window.removeEventListener('mouseup', handleUp)
     }
-  }, [dragging])
+  }, [dragging, activeProjectId])
 
+  // ── Derived ─────────────────────────────────────────────
+  const activeProject = projects.find(p => p.id === activeProjectId) ?? null
+  const items = activeProject?.items ?? []
+
+  // ── Project helpers ──────────────────────────────────────
+  const updateItems = (updater) => {
+    setProjects(prev => prev.map(p =>
+      p.id === activeProjectId
+        ? { ...p, items: updater(p.items) }
+        : p
+    ))
+  }
+
+  const addProject = (e) => {
+    e.preventDefault()
+    const name = newProjectName.trim()
+    if (!name) return
+    const project = { id: uid(), name, items: [] }
+    setProjects(prev => [...prev, project])
+    setActiveProjectId(project.id)
+    setNewProjectName('')
+  }
+
+  const deleteProject = (id) => {
+    setProjects(prev => prev.filter(p => p.id !== id))
+    if (activeProjectId === id) {
+      const remaining = projects.filter(p => p.id !== id)
+      setActiveProjectId(remaining.length > 0 ? remaining[remaining.length - 1].id : null)
+    }
+  }
+
+  const startEditProject = (project) => {
+    setEditingProjectId(project.id)
+    setEditingProjectName(project.name)
+  }
+
+  const commitEditProject = () => {
+    const name = editingProjectName.trim()
+    if (name) {
+      setProjects(prev => prev.map(p =>
+        p.id === editingProjectId ? { ...p, name } : p
+      ))
+    }
+    setEditingProjectId(null)
+  }
+
+  // ── Item helpers ─────────────────────────────────────────
   const addItem = (e) => {
     e.preventDefault()
-    const name = newName.trim()
-    if (!name) return
-    const color = COLORS[(idCounter - 1) % COLORS.length]
-    setItems(prev => [...prev, { id: idCounter++, name, color, x: null, y: null }])
-    setNewName('')
+    const name = newItemName.trim()
+    if (!name || !activeProjectId) return
+    const color = COLORS[items.length % COLORS.length]
+    updateItems(prev => [...prev, { id: uid(), name, color, x: null, y: null }])
+    setNewItemName('')
   }
 
   const removeItem = (id) => {
-    setItems(prev => prev.filter(i => i.id !== id))
+    updateItems(prev => prev.filter(i => i.id !== id))
     if (dragging === id) setDragging(null)
   }
 
@@ -85,130 +178,201 @@ export default function App() {
           <p className="subtitle">Prioritize ideas by cost vs value</p>
         </div>
 
-        <form onSubmit={addItem} className="add-form">
-          <input
-            value={newName}
-            onChange={e => setNewName(e.target.value)}
-            placeholder="New item name..."
-            className="add-input"
-            autoFocus
-          />
-          <button type="submit" className="add-btn" disabled={!newName.trim()}>
-            Add
-          </button>
-        </form>
+        {/* Projects dropdown */}
+        <div className="section">
+          <div className="section-label">Project</div>
+          <div className="dropdown-wrap" ref={dropdownRef}>
+            <button
+              className="dropdown-trigger"
+              onClick={() => setDropdownOpen(o => !o)}
+            >
+              <span className="dropdown-trigger-text">
+                {activeProject ? activeProject.name : 'Select a project…'}
+              </span>
+              <span className={`dropdown-arrow${dropdownOpen ? ' open' : ''}`}>▾</span>
+            </button>
 
-        <div className="item-list">
-          {items.length === 0 ? (
-            <div className="empty-hint">
-              <p>Add items above, then drag</p>
-              <p>their circles onto the matrix</p>
-            </div>
-          ) : (
-            items.map(item => (
-              <div key={item.id} className="item-row">
-                <div
-                  className={`item-dot${item.x !== null ? ' placed' : ''}`}
-                  style={{ background: item.color }}
-                  onMouseDown={e => startDrag(e, item.id)}
-                  title="Drag to matrix"
-                />
-                <span className="item-name" title={item.name}>{item.name}</span>
-                {item.x !== null && <span className="placed-check">✓</span>}
-                <button className="remove-btn" onClick={() => removeItem(item.id)} title="Remove">
-                  ×
-                </button>
+            {dropdownOpen && (
+              <div className="dropdown-panel">
+                {projects.length === 0 && (
+                  <div className="dropdown-empty">No projects yet</div>
+                )}
+                {projects.map(project => (
+                  <div
+                    key={project.id}
+                    className={`dropdown-item${project.id === activeProjectId ? ' active' : ''}`}
+                    onClick={() => { setActiveProjectId(project.id); setDropdownOpen(false) }}
+                  >
+                    {editingProjectId === project.id ? (
+                      <input
+                        className="project-edit-input"
+                        value={editingProjectName}
+                        onChange={e => setEditingProjectName(e.target.value)}
+                        onBlur={commitEditProject}
+                        onKeyDown={e => { if (e.key === 'Enter') commitEditProject(); if (e.key === 'Escape') setEditingProjectId(null) }}
+                        onClick={e => e.stopPropagation()}
+                        autoFocus
+                      />
+                    ) : (
+                      <span
+                        className="project-name"
+                        onDoubleClick={e => { e.stopPropagation(); startEditProject(project) }}
+                        title="Double-click to rename"
+                      >
+                        {project.name}
+                      </span>
+                    )}
+                    <span className="project-item-count">{project.items.length}</span>
+                    <button
+                      className="remove-btn"
+                      onClick={e => { e.stopPropagation(); deleteProject(project.id) }}
+                      title="Delete project"
+                    >×</button>
+                  </div>
+                ))}
+
+                <div className="dropdown-divider" />
+
+                <form onSubmit={(e) => { addProject(e); setDropdownOpen(false) }} className="dropdown-add-form">
+                  <input
+                    value={newProjectName}
+                    onChange={e => setNewProjectName(e.target.value)}
+                    placeholder="New project name…"
+                    className="add-input"
+                    autoFocus
+                    onClick={e => e.stopPropagation()}
+                  />
+                  <button type="submit" className="add-btn" disabled={!newProjectName.trim()}>+</button>
+                </form>
               </div>
-            ))
-          )}
+            )}
+          </div>
         </div>
 
-        {items.some(i => i.x !== null) && (
-          <div className="legend">
-            <h3>Legend</h3>
-            {items.filter(i => i.x !== null).map(item => (
-              <div key={item.id} className="legend-row">
-                <div className="legend-dot" style={{ background: item.color }} />
-                <span>{item.name}</span>
+        {/* Items section */}
+        {activeProject && (
+          <div className="section">
+            <div className="section-label">Items — {activeProject.name}</div>
+            <form onSubmit={addItem} className="add-form">
+              <input
+                value={newItemName}
+                onChange={e => setNewItemName(e.target.value)}
+                placeholder="New item name..."
+                className="add-input"
+              />
+              <button type="submit" className="add-btn" disabled={!newItemName.trim()}>Add</button>
+            </form>
+
+            <div className="item-list">
+              {items.length === 0 ? (
+                <div className="empty-hint">Add items, then drag their circles onto the matrix</div>
+              ) : (
+                items.map(item => (
+                  <div key={item.id} className="item-row">
+                    <div
+                      className={`item-dot${item.x !== null ? ' placed' : ''}`}
+                      style={{ background: item.color }}
+                      onMouseDown={e => startDrag(e, item.id)}
+                      title="Drag to matrix"
+                    />
+                    <span className="item-name" title={item.name}>{item.name}</span>
+                    {item.x !== null && <span className="placed-check">✓</span>}
+                    <button className="remove-btn" onClick={() => removeItem(item.id)} title="Remove">×</button>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {items.some(i => i.x !== null) && (
+              <div className="legend">
+                <div className="section-label">Legend</div>
+                {items.filter(i => i.x !== null).map(item => (
+                  <div key={item.id} className="legend-row">
+                    <div className="legend-dot" style={{ background: item.color }} />
+                    <span>{item.name}</span>
+                  </div>
+                ))}
               </div>
-            ))}
+            )}
           </div>
         )}
       </aside>
 
       <main className="matrix-area">
-        <div className="matrix-layout">
-          <div className="y-axis-label">
-            <span>Value</span>
+        {!activeProject ? (
+          <div className="no-project">
+            <p>Create or select a project to get started</p>
           </div>
-
-          <div className="y-axis-ticks">
-            <span>High</span>
-            <span>Low</span>
-          </div>
-
-          <div className="matrix-col">
-            <div
-              ref={matrixRef}
-              className={`matrix${dragging ? ' drop-target' : ''}`}
-            >
-              <div className="quadrant q-tl">
-                <div className="q-content">
-                  <span className="q-title">Quick Wins</span>
-                  <span className="q-sub">High value · Low cost</span>
-                </div>
-              </div>
-              <div className="quadrant q-tr">
-                <div className="q-content">
-                  <span className="q-title">Big Bets</span>
-                  <span className="q-sub">High value · High cost</span>
-                </div>
-              </div>
-              <div className="quadrant q-bl">
-                <div className="q-content">
-                  <span className="q-title">Fill-ins</span>
-                  <span className="q-sub">Low value · Low cost</span>
-                </div>
-              </div>
-              <div className="quadrant q-br">
-                <div className="q-content">
-                  <span className="q-title">Time Wasters</span>
-                  <span className="q-sub">Low value · High cost</span>
-                </div>
-              </div>
-
-              <div className="divider-h" />
-              <div className="divider-v" />
-
-              {items.filter(i => i.x !== null).map(item => (
-                <div
-                  key={item.id}
-                  className={`matrix-circle${dragging === item.id ? ' is-dragging' : ''}`}
-                  style={{
-                    left: `${item.x}%`,
-                    top: `${item.y}%`,
-                    background: item.color,
-                  }}
-                  onMouseDown={e => startDrag(e, item.id)}
-                  title={item.name}
-                >
-                  <span className="circle-initials">
-                    {item.name.slice(0, 2).toUpperCase()}
-                  </span>
-                </div>
-              ))}
+        ) : (
+          <div className="matrix-layout">
+            <div className="y-axis-label">
+              <span>Value</span>
             </div>
 
-            <div className="x-axis-ticks">
-              <span>Low</span>
+            <div className="y-axis-ticks">
               <span>High</span>
+              <span>Low</span>
             </div>
 
-            <div className="x-axis-label">
-              <span>Cost →</span>
+            <div className="matrix-col">
+              <div
+                ref={matrixRef}
+                className={`matrix${dragging ? ' drop-target' : ''}`}
+              >
+                <div className="quadrant q-tl">
+                  <div className="q-content">
+                    <span className="q-title">Quick Wins</span>
+                    <span className="q-sub">High value · Low cost</span>
+                  </div>
+                </div>
+                <div className="quadrant q-tr">
+                  <div className="q-content">
+                    <span className="q-title">Big Bets</span>
+                    <span className="q-sub">High value · High cost</span>
+                  </div>
+                </div>
+                <div className="quadrant q-bl">
+                  <div className="q-content">
+                    <span className="q-title">Fill-ins</span>
+                    <span className="q-sub">Low value · Low cost</span>
+                  </div>
+                </div>
+                <div className="quadrant q-br">
+                  <div className="q-content">
+                    <span className="q-title">Time Wasters</span>
+                    <span className="q-sub">Low value · High cost</span>
+                  </div>
+                </div>
+
+                <div className="divider-h" />
+                <div className="divider-v" />
+
+                {items.filter(i => i.x !== null).map(item => (
+                  <div
+                    key={item.id}
+                    className={`matrix-circle${dragging === item.id ? ' is-dragging' : ''}`}
+                    style={{ left: `${item.x}%`, top: `${item.y}%`, background: item.color }}
+                    onMouseDown={e => startDrag(e, item.id)}
+                    title={item.name}
+                  >
+                    <span className="circle-initials">
+                      {item.name.slice(0, 2).toUpperCase()}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="x-axis-ticks">
+                <span>Low</span>
+                <span>High</span>
+              </div>
+
+              <div className="x-axis-label">
+                <span>Cost →</span>
+              </div>
             </div>
           </div>
-        </div>
+        )}
       </main>
     </div>
   )
